@@ -1,6 +1,7 @@
-import { readdir, rm, copyFile, mkdir } from "fs/promises";
+import { randomUUID } from "crypto";
+import { readdir, rm, copyFile, mkdir, writeFile } from "fs/promises";
 import { existsSync } from "fs";
-import { join, dirname } from "path";
+import { join, dirname, resolve, extname, basename } from "path";
 import { spawn } from "child_process";
 import type { CaptureOptions, Recording } from "../types";
 import { getVideoDuration } from "../duration";
@@ -86,6 +87,51 @@ export interface VisualCaptureConfig {
   device?: string;
 }
 
+/**
+ * Source of a Playwright config that wraps the user's config (if any) and
+ * applies a device or viewport on top. Playwright has no CLI flag for `use`
+ * options, and project-level `use` beats top-level `use`, so the override is
+ * applied to every project as well.
+ *
+ * `defaultBrowserType` is dropped from device descriptors so emulation runs in
+ * the browser the user already configured (e.g. "iPhone 14" would otherwise
+ * switch the run to WebKit).
+ */
+export function buildOverrideConfig(
+  config: VisualCaptureConfig,
+  baseConfigFile?: string,
+): string {
+  const lines: string[] = [];
+  if (config.device) lines.push(`import { devices } from "@playwright/test";`);
+  lines.push(
+    baseConfigFile
+      ? `import base from ${JSON.stringify(`./${baseConfigFile}`)};`
+      : `const base = {};`,
+  );
+
+  if (config.device) {
+    lines.push(
+      `const name = ${JSON.stringify(config.device)};`,
+      `if (!devices[name]) {`,
+      `  const err = new Error("Unknown Playwright device " + JSON.stringify(name) + ". See https://playwright.dev/docs/emulation#devices");`,
+      `  err.stack = err.message;`,
+      `  throw err;`,
+      `}`,
+      `const { defaultBrowserType, ...override } = devices[name];`,
+    );
+  } else {
+    lines.push(`const override = ${JSON.stringify({ viewport: config.viewport })};`);
+  }
+
+  lines.push(
+    `const apply = (c) => ({ ...c, use: { ...c.use, ...override } });`,
+    `const config = apply(base);`,
+    `if (base.projects) config.projects = base.projects.map(apply);`,
+    `export default config;`,
+  );
+  return lines.join("\n") + "\n";
+}
+
 export async function captureVisual(
   options: CaptureOptions & { testFile: string },
   runDir: string,
@@ -94,7 +140,7 @@ export async function captureVisual(
 ): Promise<Recording> {
   const label = options.label ?? "recording";
   const testFile = options.testFile;
-  const testDir = dirname(testFile);
+  const testDir = resolve(dirname(testFile));
 
   const configCandidates = [
     join(testDir, "playwright.config.ts"),
@@ -114,15 +160,23 @@ export async function captureVisual(
   if (options.testName) {
     testArgs.push("-g", options.testName);
   }
-  if (existingConfig) {
-    testArgs.push("--config", existingConfig);
+
+  // Must sit next to the user's config: Playwright resolves testDir, snapshots,
+  // webServer etc. relative to the config file. Removed after the run.
+  let overrideConfig: string | undefined;
+  if (config.device || config.viewport) {
+    const ext = existingConfig ? extname(existingConfig) : ".ts";
+    overrideConfig = join(testDir, `.proof-${randomUUID()}.config${ext}`);
+    await writeFile(
+      overrideConfig,
+      buildOverrideConfig(config, existingConfig && basename(existingConfig)),
+      "utf-8",
+    );
   }
 
-  // Pass device or viewport via --use
-  if (config.device) {
-    testArgs.push("--use", JSON.stringify({ deviceName: config.device }));
-  } else if (config.viewport) {
-    testArgs.push("--use", JSON.stringify({ viewport: config.viewport }));
+  const configFile = overrideConfig ?? existingConfig;
+  if (configFile) {
+    testArgs.push("--config", configFile);
   }
 
   const env: Record<string, string> = {
@@ -134,23 +188,27 @@ export async function captureVisual(
   let exitCode: number | null = null;
   let stderr = "";
 
-  await new Promise<void>((resolve) => {
-    const proc = spawn("npx", testArgs, {
-      stdio: "pipe",
-      env,
-      cwd: testDir,
-    });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const proc = spawn("npx", testArgs, {
+        stdio: "pipe",
+        env,
+        cwd: testDir,
+      });
 
-    proc.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
+      proc.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
 
-    proc.on("close", (code) => {
-      exitCode = code;
-      resolve();
+      proc.on("close", (code) => {
+        exitCode = code;
+        resolve();
+      });
+      proc.on("error", (err) => {
+        reject(new Error(`Failed to run Playwright: ${err.message}. Is @playwright/test installed?`));
+      });
     });
-    proc.on("error", (err) => {
-      throw new Error(`Failed to run Playwright: ${err.message}. Is @playwright/test installed?`);
-    });
-  });
+  } finally {
+    if (overrideConfig) await rm(overrideConfig, { force: true });
+  }
 
   const videoFile = await findVideo(testResultsDir);
 

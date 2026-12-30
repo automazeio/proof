@@ -81,8 +81,8 @@ proofDir/appName/yyyymmdd/run/
 
 ### Browser capture
 1. Run `npx playwright test` with `--output` flag pointing to `runDir/pw-results`
-2. If `device` is set, pass `--use '{"deviceName":"iPhone 14"}'` to Playwright for device emulation (viewport + UA + touch)
-3. If `viewport` is set, pass `--use '{"viewport":{"width":390,"height":844}}'` for custom size
+2. If `device` or `viewport` is set, write a temporary `.proof-<uuid>.config.*` next to the user's Playwright config that imports it and overrides `use` at the top level and in every project (Playwright has no CLI flag for `use` options). Deleted after the run
+3. `device` applies viewport + UA + touch from the Playwright descriptor but drops `defaultBrowserType`, so the run stays in the user's configured browser
 4. If `device`/`viewport` is an array, fan out into sequential captures (one per entry), return `Recording[]`
 5. Find `.webm` or `.mp4` in results directory (recursive search)
 6. Copy video to run directory as `label-HHmmss.webm`

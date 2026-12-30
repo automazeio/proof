@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **fix**: Browser captures using `--device`, `--viewport`, or the `browser.viewport` config failed with "No video file found". Proof passed a `--use` option that Playwright's CLI does not have, so the test never ran. The override is now applied through a temporary config that extends your own Playwright config, including every project in it. Device emulation keeps your configured browser, and unknown device names are reported by name.
+- **fix**: Browser captures failed when `--test-file` was a relative path and a Playwright config sat next to the test, because the config path was resolved from the wrong folder.
+
 ## 0.20260803.1
 
 - **fix**: Python SDK `report()` crashed with `KeyError: 'path'`. The CLI's report output changed from `{path}` to `{paths: [...]}` back in 0.20260314.0, but the Python wrapper was never updated (its tests mocked the old shape, hiding the break). `report()` now reads `paths`, returning a list when multiple formats are requested and a single string otherwise, matching the TypeScript SDK. The Go SDK (`automazeio/proof-go`) had the identical bug and is fixed in its `v0.20260803.0` tag.
