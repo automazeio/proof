@@ -22,6 +22,7 @@
   },
   "scripts": {
     "build": "tsc && bun run scripts/build.ts",
+    "build:binary": "bun build --compile ./src/cli.ts --external playwright --external playwright-core",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "test": "bun test src/ test-app/cli/",

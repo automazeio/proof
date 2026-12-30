@@ -1,6 +1,38 @@
 import { execSync } from "child_process";
 import { existsSync } from "fs";
-import { chromium } from "playwright";
+import { createRequire } from "module";
+import { join } from "path";
+import type { BrowserType } from "playwright";
+
+/**
+ * Load Playwright only when a video is rendered. The standalone binary cannot
+ * embed it: playwright-core resolves its own package.json at load time, and
+ * Bun inlines that as the build machine's absolute path. There, the import
+ * below fails and the copy installed in the user's project is used instead.
+ */
+async function loadChromium(): Promise<BrowserType> {
+  try {
+    return (await import("playwright")).chromium;
+  } catch {
+    // Not installed next to proof (always the case in the standalone binary)
+  }
+
+  const projectRequire = createRequire(join(process.cwd(), "package.json"));
+  for (const name of ["playwright", "@playwright/test", "playwright-core"]) {
+    let path: string;
+    try {
+      path = projectRequire.resolve(name);
+    } catch {
+      continue;
+    }
+    return projectRequire(path).chromium;
+  }
+
+  throw new Error(
+    "Terminal video export needs Playwright. Install it in your project: " +
+    "npm install -D playwright && npx playwright install chromium"
+  );
+}
 
 /**
  * Calculate the Playwright viewport size that matches the terminal dimensions
@@ -55,6 +87,7 @@ export async function renderTerminalVideo(
   // Video will land alongside the html in the same run directory
   const videoDir = htmlPath.replace(/\/[^/]+$/, "");
 
+  const chromium = await loadChromium();
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
     viewport,

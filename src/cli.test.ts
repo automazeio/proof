@@ -568,4 +568,21 @@ describe("CLI", () => {
       expect(result.recordings.map((r: any) => r.exitCode)).toEqual([0, 4, 9]);
     });
   });
+
+  describe("standalone binary", () => {
+    test("runs without Playwright installed next to it", async () => {
+      const binary = join(tempDir, "proof");
+      const build = Bun.spawnSync(["bun", "run", "build:binary", "--outfile", binary], {
+        cwd: join(import.meta.dir, ".."),
+      });
+      expect(build.exitCode).toBe(0);
+
+      const run = Bun.spawnSync(
+        [binary, "capture", "--app", "t", "--command", "echo hi", "--mode", "terminal", "--dir", tempDir],
+        { cwd: tempDir },
+      );
+      expect(run.stderr.toString()).toBe("");
+      expect(JSON.parse(run.stdout.toString()).recordings[0].exitCode).toBe(0);
+    }, 60_000);
+  });
 });

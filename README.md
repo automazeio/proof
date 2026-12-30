@@ -352,6 +352,7 @@ Proof overlays red dot + ripple indicators at each position. If no tap log is fo
 ## Requirements
 
 - **Terminal mode**: No external dependencies
+- **Terminal video export** (`--format video`): Playwright with Chromium (`npm install -D playwright && npx playwright install chromium`), `ffmpeg` on PATH
 - **Browser mode**: `@playwright/test`, `video: 'on'` in Playwright config
 - **Simulator mode (iOS)**: Xcode + Simulator, `ffmpeg` on PATH
 - **Simulator mode (Android)**: Android SDK (`adb`, `emulator`), `ffmpeg` on PATH
