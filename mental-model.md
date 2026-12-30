@@ -168,6 +168,7 @@ No other runtime dependencies. Terminal capture uses only Node/Bun built-ins. AN
 ## Gotchas & Quirks
 
 - **`captureVisual` vs `"browser"` mode** -- the function is still named `captureVisual` internally but the mode string is `"browser"`. Same for the file `modes/visual.ts`.
+- **Standalone binary cannot embed Playwright** -- playwright-core resolves its own `package.json` at load time and Bun inlines that as the build machine's path. It stays external and is loaded only for `--format video`. A binary with this bug still works on the machine that built it, so test binaries away from the checkout.
 - **Playwright video location** -- Playwright writes test-results relative to its config's project root, not cwd. The `--output` flag is critical to control where videos land.
 - **CDP bypasses DOM events** -- `page.mouse.move()` and `page.click()` in headless Playwright don't trigger `addEventListener('mousemove')`. The cursor highlight in `orders.spec.ts` uses `page.evaluate()` to directly position the cursor element.
 - **`addInitScript` timing** -- must be called before `page.goto()`. The script itself wraps in `DOMContentLoaded` because the DOM isn't ready when init scripts execute.

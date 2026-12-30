@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **fix**: The standalone binary crashed on every command, including `--version`, with `Cannot find module '/home/runner/work/proof/proof/node_modules/playwright-core/package.json'`. Playwright was loaded at startup and looks up its own `package.json`, which Bun inlines as a path on the build machine. Playwright is now loaded only for `--format video`, and the binary uses the copy installed in your project (with a clear error if there is none). The npm package was not affected.
+- **ci**: Releases now run each binary on its own platform before publishing.
+
 ## 0.20260803.1
 
 - **fix**: Python SDK `report()` crashed with `KeyError: 'path'`. The CLI's report output changed from `{path}` to `{paths: [...]}` back in 0.20260314.0, but the Python wrapper was never updated (its tests mocked the old shape, hiding the break). `report()` now reads `paths`, returning a list when multiple formats are requested and a single string otherwise, matching the TypeScript SDK. The Go SDK (`automazeio/proof-go`) had the identical bug and is fixed in its `v0.20260803.0` tag.

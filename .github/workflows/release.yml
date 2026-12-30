@@ -33,15 +33,44 @@ jobs:
       - name: Build binary
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          bun build --compile --target=${{ matrix.target }} ./src/cli.ts --outfile ${{ matrix.binary }} --external electron --external chromium-bidi --define "__PROOF_VERSION__:\"$VERSION\""
+          bun run build:binary --target=${{ matrix.target }} --outfile ${{ matrix.binary }} --define "__PROOF_VERSION__:\"$VERSION\""
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.binary }}
           path: ${{ matrix.binary }}
 
-  release:
+  # Runs each binary on its own platform, with no checkout or node_modules, so
+  # anything that only works on the build machine fails here instead of for users.
+  smoke:
     needs: build
+    permissions: {}
+    strategy:
+      matrix:
+        include:
+          - runner: macos-latest
+            binary: proof-darwin-arm64
+          - runner: macos-15-intel
+            binary: proof-darwin-x64
+          - runner: ubuntu-latest
+            binary: proof-linux-x64
+          - runner: ubuntu-24.04-arm
+            binary: proof-linux-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.binary }}
+
+      - name: Smoke test
+        run: |
+          chmod +x ${{ matrix.binary }}
+          test "$(./${{ matrix.binary }} --version)" = "${GITHUB_REF_NAME#v}"
+          ./${{ matrix.binary }} capture --app smoke --command "echo ok" --mode terminal --dir out --run smoke --fail-on-error
+          ./${{ matrix.binary }} report --app smoke --dir out --run smoke --format md,html
+
+  release:
+    needs: [build, smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: write

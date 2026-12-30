@@ -352,7 +352,7 @@ proof capture --app my-app --command "npm test" --mode terminal \
 - Terminal mode requires `--command`
 - Browser mode requires `--test-file`
 - Simulator mode requires `--command` and `--platform`
-- `--format video` only applies to terminal mode; requires Playwright Chromium (`npx playwright install chromium`) and ffmpeg
+- `--format video` only applies to terminal mode; requires Playwright Chromium (`npx playwright install chromium`) and ffmpeg. The standalone binary uses the `playwright` package installed in the current project
 - `--app` is always required
 - `proof capture` exits `0` by default even if the wrapped command fails; the command's real exit code is in each recording's `exitCode`. Use `--fail-on-error` (or `PROOF_FAIL_ON_ERROR=1`) to propagate it to the process exit code
 - CLI always outputs JSON to stdout, errors go to stderr
